@@ -23,7 +23,7 @@ gym.register(
 )
 
 gym.register(
-    id="RP1-Parkour",
+    id="RP1_24DoF-Parkour",
     entry_point="robolab.tasks.manager_based.parkour.parkour_env:ParkourEnv",
     disable_env_checker=True,
     kwargs={
@@ -33,7 +33,7 @@ gym.register(
 )
 
 gym.register(
-    id="RP1-Parkour-Play",
+    id="RP1_24DoF-Parkour-Play",
     entry_point="robolab.tasks.manager_based.parkour.parkour_env:ParkourEnv",
     disable_env_checker=True,
     kwargs={

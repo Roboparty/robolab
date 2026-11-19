@@ -209,7 +209,7 @@ RPO_LINKS = [
 
 
 # These coordinates match the published RP1 motion archives on either solver.
-RP1_JOINT_ORDER = (
+RP1_24DOF_JOINT_ORDER = (
     "left_hip_pitch_joint", "left_hip_roll_joint", "left_hip_yaw_joint",
     "left_knee_joint", "left_ankle_pitch_joint", "left_ankle_roll_joint",
     "right_hip_pitch_joint", "right_hip_roll_joint", "right_hip_yaw_joint",
@@ -219,6 +219,13 @@ RP1_JOINT_ORDER = (
     "left_elbow_joint", "left_wrist_joint",
     "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
     "right_elbow_joint", "right_wrist_joint",
+)
+RP1_24DOF_BODY_ORDER = ("base_link", *(name.removesuffix("_joint") + "_link" for name in RP1_24DOF_JOINT_ORDER))
+RP1_JOINT_ORDER = (
+    *RP1_24DOF_JOINT_ORDER[:18],
+    "left_wrist_roll_joint", "left_wrist_yaw_joint", "left_wrist_pitch_joint",
+    *RP1_24DOF_JOINT_ORDER[19:23],
+    "right_wrist_roll_joint", "right_wrist_yaw_joint", "right_wrist_pitch_joint",
 )
 RP1_BODY_ORDER = ("base_link", *(name.removesuffix("_joint") + "_link" for name in RP1_JOINT_ORDER))
 
@@ -250,7 +257,7 @@ RP1_24DOF_CFG = ArticulationCfg(
     init_state=ArticulationCfg.InitialStateCfg(
         pos=(0.0, 0.0, 0.78),
         joint_pos={
-            **dict.fromkeys(RP1_JOINT_ORDER, 0.0),
+            **dict.fromkeys(RP1_24DOF_JOINT_ORDER, 0.0),
             "left_hip_pitch_joint": -0.1,
             "left_knee_joint": -0.3,
             "left_ankle_pitch_joint": -0.2,
@@ -267,8 +274,8 @@ RP1_24DOF_CFG = ArticulationCfg(
         joint_vel={".*": 0.0},
     ),
     soft_joint_pos_limit_factor=0.90,
-    joint_ordering=RP1_JOINT_ORDER,
-    body_ordering=RP1_BODY_ORDER,
+    joint_ordering=RP1_24DOF_JOINT_ORDER,
+    body_ordering=RP1_24DOF_BODY_ORDER,
     actuators={
         "all_joints": RobopartyActuatorCfg(
             joint_names_expr=[".*"],
@@ -339,4 +346,23 @@ RP1_24DOF_CFG = ArticulationCfg(
             viscous_friction=0.01,
         ),
     },
+)
+
+RP1_CFG = RP1_24DOF_CFG.replace(
+    spawn=RP1_24DOF_CFG.spawn.replace(
+        asset_path=f"{ISAAC_DATA_DIR}/robots/roboparty/rp1/mjcf/robot.xml",
+        usd_dir=preset(
+            default=f"{ISAAC_DATA_DIR}/generated/rp1_28dof/mujoco",
+            isaacsim_physx=f"{ISAAC_DATA_DIR}/generated/rp1_28dof/physx",
+            newton_mjwarp=f"{ISAAC_DATA_DIR}/generated/rp1_28dof/mujoco",
+        ),
+    ),
+    init_state=RP1_24DOF_CFG.init_state.replace(
+        joint_pos={
+            name: RP1_24DOF_CFG.init_state.joint_pos.get(name, 0.0)
+            for name in RP1_JOINT_ORDER
+        },
+    ),
+    joint_ordering=RP1_JOINT_ORDER,
+    body_ordering=RP1_BODY_ORDER,
 )

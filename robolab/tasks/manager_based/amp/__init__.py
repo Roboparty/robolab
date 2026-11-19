@@ -33,7 +33,7 @@ import gymnasium as gym
 from . import agents
 
 gym.register(
-    id="RP1-AMP",
+    id="RP1_24DoF-AMP",
     entry_point=f"{__name__}.amp_env:AmpEnv",
     disable_env_checker=True,
     kwargs={
@@ -43,7 +43,7 @@ gym.register(
 )
 
 gym.register(
-    id="RP1-AMP-Play",
+    id="RP1_24DoF-AMP-Play",
     entry_point=f"{__name__}.amp_env:AmpEnv",
     disable_env_checker=True,
     kwargs={

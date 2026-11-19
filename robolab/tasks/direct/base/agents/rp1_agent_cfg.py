@@ -13,7 +13,7 @@ from ..mdp.symmetry import rp1
 
 
 @configclass
-class RP1FlatAgentCfg(RslRlOnPolicyRunnerCfg):
+class RP1_24DoFFlatAgentCfg(RslRlOnPolicyRunnerCfg):
     seed = 42
     class_name = "OnPolicyRunner"
     num_steps_per_env = 24
@@ -62,7 +62,7 @@ class RP1FlatAgentCfg(RslRlOnPolicyRunnerCfg):
 
 
 @configclass
-class RP1RoughAgentCfg(RslRlOnPolicyRunnerCfg):
+class RP1_24DoFRoughAgentCfg(RslRlOnPolicyRunnerCfg):
     seed = 42
     class_name = "OnPolicyRunner"
     num_steps_per_env = 24
@@ -108,3 +108,15 @@ class RP1RoughAgentCfg(RslRlOnPolicyRunnerCfg):
         ),
         rnd_cfg=None,
     )
+
+
+@configclass
+class RP1FlatAgentCfg(RP1_24DoFFlatAgentCfg):
+    experiment_name = "rp1_28dof_flat"
+    wandb_project = "rp1_28dof_flat"
+
+
+@configclass
+class RP1RoughAgentCfg(RP1_24DoFRoughAgentCfg):
+    experiment_name = "rp1_28dof_rough"
+    wandb_project = "rp1_28dof_rough"

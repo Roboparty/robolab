@@ -54,6 +54,26 @@ gym.register(
 )
 
 gym.register(
+    id="RP1_24DoF-Flat",
+    entry_point=f"{__name__}.base_env:BaseEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.rp1_env_cfg:RP1_24DoFFlatEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rp1_agent_cfg:RP1_24DoFFlatAgentCfg",
+    },
+)
+
+gym.register(
+    id="RP1_24DoF-Rough",
+    entry_point=f"{__name__}.base_env:BaseEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.rp1_env_cfg:RP1_24DoFRoughEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rp1_agent_cfg:RP1_24DoFRoughAgentCfg",
+    },
+)
+
+gym.register(
     id="RP1-Flat",
     entry_point=f"{__name__}.base_env:BaseEnv",
     disable_env_checker=True,

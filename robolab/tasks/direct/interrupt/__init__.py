@@ -44,7 +44,7 @@ gym.register(
 )
 
 gym.register(
-    id="RP1-Interrupt",
+    id="RP1_24DoF-Interrupt",
     entry_point=f"{__name__}.interrupt_env:InterruptEnv",
     disable_env_checker=True,
     kwargs={

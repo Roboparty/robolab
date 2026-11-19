@@ -11,8 +11,8 @@ import torch
 @lru_cache(maxsize=None)
 def joint_mirror_spec(joint_names):
     indices_by_name = {name: index for index, name in enumerate(joint_names)}
-    if len(indices_by_name) != 24 or len(joint_names) != 24:
-        raise ValueError("RP1 symmetry requires 24 unique joint names.")
+    if len(joint_names) not in (24, 28) or len(indices_by_name) != len(joint_names):
+        raise ValueError("RP1 symmetry requires 24 or 28 unique joint names.")
     indices, signs = [], []
     for name in joint_names:
         if name.startswith("left_"):
@@ -32,8 +32,8 @@ def joint_mirror_spec(joint_names):
 
 
 def mirror_joints(values, joint_names):
-    if values.shape[-1] != 24:
-        raise ValueError(f"RP1 joint tensor has {values.shape[-1]} columns, expected 24.")
+    if values.shape[-1] != len(joint_names):
+        raise ValueError(f"RP1 joint tensor has {values.shape[-1]} columns, expected {len(joint_names)}.")
     indices, signs = joint_mirror_spec(tuple(joint_names))
     return values[..., list(indices)] * values.new_tensor(signs)
 
@@ -74,9 +74,10 @@ def _mirror_height_scan(env, values):
 def mirror_observation(env, values, *, critic=False):
     env = _base_env(env)
     joint_names = tuple(env.robot.joint_names)
+    joint_count = len(joint_names)
     has_interrupt = getattr(getattr(env.cfg, "interrupt", None), "use_interrupt", False)
-    actor_width = 82 if has_interrupt else 81
-    frame_width = actor_width + 63 if critic else actor_width
+    actor_width = 9 + 3 * joint_count + int(has_interrupt)
+    frame_width = actor_width + 15 + 2 * joint_count if critic else actor_width
     has_scan = env.cfg.scene_context.height_scanner.enable_height_scan
     if has_scan and (critic or env.cfg.scene_context.height_scanner.enable_height_scan_actor):
         pattern = env.cfg.scene.height_scanner.pattern_cfg
@@ -91,11 +92,11 @@ def mirror_observation(env, values, *, critic=False):
     layout = getattr(env.cfg.robot, "observation_history_layout", "frame_major")
     if layout not in ("frame_major", "term_major"):
         raise ValueError(f"Unsupported RP1 observation history layout: {layout!r}.")
-    term_widths = [3, 3, 3, 24, 24, 24]
+    term_widths = [3, 3, 3, joint_count, joint_count, joint_count]
     if has_interrupt:
         term_widths.append(1)
     if critic:
-        term_widths.extend((3, 2, 6, 2, 2, 24, 24))
+        term_widths.extend((3, 2, 6, 2, 2, joint_count, joint_count))
     if has_scan and (critic or env.cfg.scene_context.height_scanner.enable_height_scan_actor):
         term_widths.append(frame_width - sum(term_widths))
     if layout == "term_major":
@@ -109,8 +110,8 @@ def mirror_observation(env, values, *, critic=False):
         frames = values.reshape(*values.shape[:-1], history_length, frame_width)
     mirrored = frames.clone()
     mirrored[..., :9] *= values.new_tensor((-1, 1, -1, 1, -1, 1, 1, -1, -1))
-    for offset in (9, 33, 57):
-        mirrored[..., offset:offset + 24] = mirror_joints(frames[..., offset:offset + 24], joint_names)
+    for offset in range(9, 9 + 3 * joint_count, joint_count):
+        mirrored[..., offset:offset + joint_count] = mirror_joints(frames[..., offset:offset + joint_count], joint_names)
     offset = actor_width
     if critic:
         feet = _feet_indices(env)
@@ -127,8 +128,10 @@ def mirror_observation(env, values, *, critic=False):
             mirrored[..., offset:offset + 2] = frames[..., offset:offset + 2][..., list(feet)]
             offset += 2
         for _ in range(2):
-            mirrored[..., offset:offset + 24] = mirror_joints(frames[..., offset:offset + 24], joint_names)
-            offset += 24
+            mirrored[..., offset:offset + joint_count] = mirror_joints(
+                frames[..., offset:offset + joint_count], joint_names
+            )
+            offset += joint_count
     if has_scan and (critic or env.cfg.scene_context.height_scanner.enable_height_scan_actor):
         mirrored[..., offset:] = _mirror_height_scan(env, frames[..., offset:])
     if layout == "term_major":

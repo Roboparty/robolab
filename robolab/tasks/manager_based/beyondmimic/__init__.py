@@ -58,7 +58,7 @@ gym.register(
 )
 
 gym.register(
-    id="RP1-BeyondMimic",
+    id="RP1_24DoF-BeyondMimic",
     entry_point="isaaclab.envs:ManagerBasedRLEnv",
     disable_env_checker=True,
     kwargs={

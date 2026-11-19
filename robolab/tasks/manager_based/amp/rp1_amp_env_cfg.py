@@ -15,7 +15,7 @@ from robolab.tasks.direct.base import mdp as locomotion_mdp
 from robolab.tasks.direct.base.scene_cfg import configure_self_contact_sensors
 
 from robolab import ROBOLAB_ROOT_DIR
-from robolab.assets.robots.roboparty import RP1_24DOF_CFG, RP1_JOINT_ORDER, RP1_BODY_ORDER
+from robolab.assets.robots.roboparty import RP1_24DOF_CFG, RP1_24DOF_JOINT_ORDER, RP1_24DOF_BODY_ORDER
 from robolab.tasks.manager_based.amp import mdp
 from robolab.tasks.manager_based.amp.amp_env_cfg import AmpEnvCfg
 
@@ -151,7 +151,7 @@ class RP1AmpRewards:
         func=locomotion_mdp.undesired_self_contacts,
         weight=-0.5,
         params={
-            "ground_sensor_names": tuple("self_contact_" + body for body in RP1_BODY_ORDER),
+            "ground_sensor_names": tuple("self_contact_" + body for body in RP1_24DOF_BODY_ORDER),
             "sensor_cfg": SceneEntityCfg("contact_forces"),
         },
     )
@@ -167,9 +167,9 @@ class RP1AmpEnvCfg(AmpEnvCfg):
         self.scene.robot = RP1_24DOF_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
         self.scene.terrain.terrain_type = "plane"
         self.scene.terrain.terrain_generator = None
-        configure_self_contact_sensors(self.scene, "contact_forces", self.sim.dt, RP1_BODY_ORDER)
+        configure_self_contact_sensors(self.scene, "contact_forces", self.sim.dt, RP1_24DOF_BODY_ORDER)
 
-        self.actions.joint_pos.joint_names = list(RP1_JOINT_ORDER)
+        self.actions.joint_pos.joint_names = list(RP1_24DOF_JOINT_ORDER)
         self.actions.joint_pos.preserve_order = True
         self.motion_data.motion_dataset.key_body_names = KEY_BODY_NAMES
         self.motion_data.motion_dataset.quaternion_order = "wxyz"

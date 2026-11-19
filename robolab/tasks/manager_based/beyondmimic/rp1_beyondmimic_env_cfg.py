@@ -16,7 +16,7 @@ from isaaclab.utils import configclass
 from robolab import ROBOLAB_ROOT_DIR
 from robolab.tasks.direct.base import mdp as locomotion_mdp
 from robolab.tasks.direct.base.scene_cfg import configure_self_contact_sensors
-from robolab.assets.robots.roboparty import RP1_24DOF_CFG, RP1_JOINT_ORDER, RP1_BODY_ORDER
+from robolab.assets.robots.roboparty import RP1_24DOF_CFG, RP1_24DOF_JOINT_ORDER, RP1_24DOF_BODY_ORDER
 from robolab.tasks.manager_based.beyondmimic import mdp
 
 from .beyondmimic_env_cfg import BeyondMimicEnvCfg, ObservationsCfg, RewardsCfg
@@ -109,7 +109,7 @@ class RP1BeyondMimicRewardsCfg(RewardsCfg):
     undesired_contacts = RewTerm(
         func=locomotion_mdp.undesired_self_contacts, weight=-0.5,
         params={
-            "ground_sensor_names": tuple("self_contact_" + body for body in RP1_BODY_ORDER),
+            "ground_sensor_names": tuple("self_contact_" + body for body in RP1_24DOF_BODY_ORDER),
             "sensor_cfg": SceneEntityCfg(
                 "contact_forces",
             ),
@@ -126,10 +126,10 @@ class RP1BeyondMimicEnvCfg(BeyondMimicEnvCfg):
         super().__post_init__()
         self.scene.robot = RP1_24DOF_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
         self.scene.contact_forces.history_length = 5
-        configure_self_contact_sensors(self.scene, "contact_forces", self.sim.dt, RP1_BODY_ORDER)
+        configure_self_contact_sensors(self.scene, "contact_forces", self.sim.dt, RP1_24DOF_BODY_ORDER)
         self.rewards.action_rate_l2.weight = -0.02
         self.rewards.joint_acc_l2.weight = -5e-7
-        self.actions.joint_pos.joint_names = list(RP1_JOINT_ORDER)
+        self.actions.joint_pos.joint_names = list(RP1_24DOF_JOINT_ORDER)
         self.actions.joint_pos.preserve_order = True
         self.commands.motion.motion_file = os.path.join(
             ROBOLAB_ROOT_DIR, "data", "motions", "rp1_bm", "dance1_subject2_smooth6hz.npz",

@@ -1,13 +1,14 @@
 # Copyright (c) 2025-2026, The RoboLab Project Developers.
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""RP1 24-DOF variants of the Direct locomotion tasks."""
+"""RP1 variants of the Direct locomotion tasks."""
 
+from isaaclab.assets import ArticulationCfg
 from isaaclab.utils import configclass
 from isaaclab.managers import EventTermCfg as EventTerm
 from isaaclab.managers import SceneEntityCfg
 
-from robolab.assets.robots.roboparty import RP1_24DOF_CFG, RP1_BODY_ORDER
+from robolab.assets.robots.roboparty import RP1_24DOF_CFG, RP1_CFG
 
 from isaaclab.managers import RewardTermCfg as RewTerm
 from .base_config import BaseEnvCfg, RewardCfg
@@ -22,7 +23,7 @@ class RP1SceneCfg(SceneCfg):
 
     def __init__(self, config, physics_dt, step_dt):
         super().__init__(config=config, physics_dt=physics_dt, step_dt=step_dt)
-        configure_self_contact_sensors(self, "contact_sensor", physics_dt, RP1_BODY_ORDER)
+        configure_self_contact_sensors(self, "contact_sensor", physics_dt, config.robot.body_ordering)
         if config.terrain_type == "generator" or config.height_scanner.enable_height_scan:
             base_path = "{ENV_REGEX_NS}/Robot/Geometry/base_link"
             for side in ("left", "right"):
@@ -59,7 +60,6 @@ class RP1RewardCfg(RewardCfg):
         func=mdp.undesired_self_contacts,
         weight=-0.5,
         params={
-            "ground_sensor_names": tuple("self_contact_" + body for body in RP1_BODY_ORDER),
             "sensor_cfg": SceneEntityCfg(
                 "contact_sensor"
             )
@@ -214,17 +214,23 @@ class RP1RewardCfg(RewardCfg):
 
 
 @configclass
-class RP1FlatEnvCfg(BaseEnvCfg):
+class RP1_24DoFFlatEnvCfg(BaseEnvCfg):
     reward = RP1RewardCfg()
+
+    def _robot_asset(self) -> ArticulationCfg:
+        return RP1_24DOF_CFG
 
     def __post_init__(self):
         super().__post_init__()
+        asset = self._robot_asset()
         self.noise.noise_scales.joint_vel = 0.5
-        self.action_space = 24
-        self.observation_space = 243
-        self.state_space = 432
         self.robot.actor_obs_history_length = 3
         self.robot.critic_obs_history_length = 3
+        self.action_space = len(asset.joint_ordering)
+        actor_width = 9 + 3 * self.action_space
+        critic_width = actor_width + 15 + 2 * self.action_space
+        self.observation_space = actor_width * self.robot.actor_obs_history_length
+        self.state_space = critic_width * self.robot.critic_obs_history_length
         self.robot.observation_history_layout = "term_major"
         self.robot.preserve_feet_order = True
         self.robot.contact_force_type = "total"
@@ -235,7 +241,10 @@ class RP1FlatEnvCfg(BaseEnvCfg):
         self.normalization.clip_actions = float("inf")
         self.scene_context.terrain_type = "generator"
         self.scene_context.terrain_generator = GRAVEL_TERRAINS_CFG
-        self.scene_context.robot = RP1_24DOF_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
+        self.scene_context.robot = asset.replace(prim_path="{ENV_REGEX_NS}/Robot")
+        self.reward.undesired_contacts.params["ground_sensor_names"] = tuple(
+            "self_contact_" + body for body in asset.body_ordering
+        )
         self.scene_context.height_scanner.prim_body_name = "base_link"
         self.robot.terminate_contacts_body_names = [r"^(?!left_ankle_roll_link$)(?!right_ankle_roll_link$).+$"]
         self.robot.feet_body_names = ["left_ankle_roll_link", "right_ankle_roll_link"]
@@ -261,11 +270,26 @@ class RP1FlatEnvCfg(BaseEnvCfg):
 
 
 @configclass
-class RP1RoughEnvCfg(RP1FlatEnvCfg):
+class RP1_24DoFRoughEnvCfg(RP1_24DoFFlatEnvCfg):
     def __post_init__(self):
         super().__post_init__()
-        self.state_space = 993
         self.scene_context.num_envs = 8192
-        self.scene_context.height_scanner.enable_height_scan = True
+        scanner = self.scene_context.height_scanner
+        scanner.enable_height_scan = True
+        x_count = round(scanner.size[0] / scanner.resolution) + 1
+        y_count = round(scanner.size[1] / scanner.resolution) + 1
+        self.state_space += x_count * y_count * self.robot.critic_obs_history_length
         self.scene_context.terrain_generator = ROUGH_TERRAINS_CFG
         self.scene = RP1SceneCfg(config=self.scene_context, physics_dt=self.sim.dt, step_dt=self.decimation * self.sim.dt)
+
+
+@configclass
+class RP1FlatEnvCfg(RP1_24DoFFlatEnvCfg):
+    def _robot_asset(self) -> ArticulationCfg:
+        return RP1_CFG
+
+
+@configclass
+class RP1RoughEnvCfg(RP1_24DoFRoughEnvCfg):
+    def _robot_asset(self) -> ArticulationCfg:
+        return RP1_CFG

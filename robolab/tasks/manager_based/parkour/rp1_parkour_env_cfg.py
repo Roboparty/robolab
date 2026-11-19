@@ -5,7 +5,7 @@ from isaaclab.managers import EventTermCfg as EventTerm, SceneEntityCfg
 from isaaclab.utils import configclass
 
 from robolab import ROBOLAB_ROOT_DIR
-from robolab.assets.robots.roboparty import RP1_24DOF_CFG, RP1_BODY_ORDER
+from robolab.assets.robots.roboparty import RP1_24DOF_CFG, RP1_24DOF_BODY_ORDER
 from robolab.sensors import Grid3dPointsGeneratorCfg, get_link_prim_targets
 from robolab.tasks.direct.base import mdp as locomotion_mdp
 from robolab.tasks.manager_based.parkour.parkour_env_cfg import ROUGH_TERRAINS_CFG, ParkourEnvCfg
@@ -88,7 +88,7 @@ class RP1ParkourEnvCfg(ParkourEnvCfg):
         self.scene.camera.prim_path = ("{ENV_REGEX_NS}/Robot/Geometry/base_link/waist_roll_link/waist_yaw_link")
         self.scene.camera.offset.pos = (0.09175, 0.011, 0.3982)
         self.scene.camera.offset.rot = (0.0, 0.5, 0.0, 0.866)
-        self.scene.camera.mesh_prim_paths.extend(get_link_prim_targets(RP1_BODY_ORDER))
+        self.scene.camera.mesh_prim_paths.extend(get_link_prim_targets(RP1_24DOF_BODY_ORDER))
         self.motion_data.motion_dataset.motion_data_dir = os.path.join(
             ROBOLAB_ROOT_DIR, "data", "motions", "rp1_amp"
         )

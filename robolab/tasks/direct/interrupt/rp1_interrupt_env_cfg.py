@@ -10,7 +10,7 @@ from isaaclab.utils import configclass
 from isaaclab_tasks.utils import preset
 from isaaclab_physx.physics import PhysxCfg
 
-from robolab.assets.robots.roboparty import RP1_24DOF_CFG, RP1_BODY_ORDER
+from robolab.assets.robots.roboparty import RP1_24DOF_CFG, RP1_24DOF_BODY_ORDER
 from robolab.tasks.direct.base import mdp
 from robolab.tasks.direct.base.base_config import BaseEnvCfg, RewardCfg
 from robolab.tasks.direct.base.scene_cfg import SceneCfg, configure_self_contact_sensors
@@ -64,7 +64,7 @@ class RP1InterruptRewardCfg(RewardCfg):
         func=mdp.undesired_self_contacts,
         weight=-0.5,
         params={
-            "ground_sensor_names": tuple("self_contact_" + body for body in RP1_BODY_ORDER),
+            "ground_sensor_names": tuple("self_contact_" + body for body in RP1_24DOF_BODY_ORDER),
             "sensor_cfg": SceneEntityCfg(
                 "contact_sensor"
             )
@@ -305,7 +305,7 @@ class RP1InterruptEnvCfg(BaseEnvCfg):
         self.events.scale_joint_parameters.params["asset_cfg"].joint_names = [".*_joint"]
         self.events.scale_joint_parameters.params["friction_distribution_params"] = (0.8, 1.2)
         self.scene = SceneCfg(config=self.scene_context, physics_dt=self.sim.dt, step_dt=self.decimation * self.sim.dt)
-        configure_self_contact_sensors(self.scene, "contact_sensor", self.sim.dt, RP1_BODY_ORDER)
+        configure_self_contact_sensors(self.scene, "contact_sensor", self.sim.dt, RP1_24DOF_BODY_ORDER)
         if self.scene_context.height_scanner.enable_height_scan:
             base_path = "{ENV_REGEX_NS}/Robot/Geometry/base_link"
             for side in ("left", "right"):

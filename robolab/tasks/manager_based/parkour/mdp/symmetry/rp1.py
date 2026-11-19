@@ -233,7 +233,7 @@ def _transform_actions_left_right(actions: torch.Tensor, joint_names: list[str] 
 """
 Helper functions for symmetry.
 
-RP1 24-DOF joint order (RP1_JOINT_ORDER / Isaac articulation order):
+RP1 24-DOF joint order (RP1_24DOF_JOINT_ORDER / Isaac articulation order):
 [
 'left_hip_pitch_joint',       #0
 'left_hip_roll_joint',        #1
