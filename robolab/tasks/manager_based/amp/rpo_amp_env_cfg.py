@@ -30,11 +30,12 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 import os
-from isaaclab.managers import RewardTermCfg as RewTerm
+from isaaclab.managers import EventTermCfg as EventTerm, RewardTermCfg as RewTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.utils import configclass
 
 import robolab.tasks.manager_based.amp.mdp as mdp
+from robolab.tasks.direct.base import mdp as locomotion_mdp
 from robolab.tasks.manager_based.amp.managers import MotionDataTermCfg
 from robolab.tasks.manager_based.amp.amp_env_cfg import AmpEnvCfg, MotionDataCfg
 
@@ -157,6 +158,11 @@ class RPOAmpEnvCfg(AmpEnvCfg):
     def __post_init__(self):
         # post init of parent
         super().__post_init__()
+        self.events.foot_torsional_friction = EventTerm(
+            func=locomotion_mdp.randomize_foot_torsional_friction,
+            mode="startup",
+            params={"foot_body_names": ("left_ankle_roll_link", "right_ankle_roll_link")},
+        )
         
         # ------------------------------------------------------
         # Scene

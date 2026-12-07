@@ -23,7 +23,7 @@ def randomize_default_joint_pos(env, env_ids, offset_range=(-0.01, 0.01)):
         term._offset[env_ids] = default[env_ids][:, term._joint_ids]
 
 
-def randomize_foot_torsional_friction(env, env_ids, friction_range=(0.005, 0.2)):
+def randomize_foot_torsional_friction(env, env_ids, friction_range=(0.005, 0.2), foot_body_names=None):
     if getattr(env.scene["robot"].data, "__backend_name__", None) != "newton":
         return
 
@@ -31,10 +31,18 @@ def randomize_foot_torsional_friction(env, env_ids, friction_range=(0.005, 0.2))
     from newton import ModelFlags
 
     solver = env.sim.physics_manager._solver
-    geom_names = [solver.mj_model.geom(i).name or "" for i in range(solver.mj_model.ngeom)]
-    foot_geoms = [i for i, name in enumerate(geom_names) if "/left_foot_" in name or "/right_foot_" in name]
+    model = solver.mj_model
+    if foot_body_names is None:
+        geom_names = [model.geom(i).name or "" for i in range(model.ngeom)]
+        foot_geoms = [i for i, name in enumerate(geom_names) if "/left_foot_" in name or "/right_foot_" in name]
+    else:
+        foot_body_names = tuple(foot_body_names)
+        foot_geoms = [
+            i for i, body_id in enumerate(model.geom_bodyid)
+            if (model.body(int(body_id)).name or "").endswith(foot_body_names)
+        ]
     if not foot_geoms:
-        raise RuntimeError("No RP1 foot collision geometries found for torsional friction randomization")
+        raise RuntimeError("No foot collision geometries found for torsional friction randomization")
 
     mapping = wp.to_torch(solver.mjc_geom_to_newton_shape).long()
     friction = wp.to_torch(solver.model.shape_material_mu_torsional)
@@ -43,7 +51,7 @@ def randomize_foot_torsional_friction(env, env_ids, friction_range=(0.005, 0.2))
         env_ids = torch.arange(env.num_envs, device=friction.device)
     shapes = mapping[env_ids][:, foot_geoms]
     if (shapes < 0).any():
-        raise RuntimeError("RP1 foot collision geometries are missing Newton shapes")
+        raise RuntimeError("Foot collision geometries are missing Newton shapes")
     values = torch.empty(len(env_ids), device=friction.device).uniform_(
         math.log(friction_range[0]), math.log(friction_range[1])
     ).exp_()

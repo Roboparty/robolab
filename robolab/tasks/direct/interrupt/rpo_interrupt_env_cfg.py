@@ -31,7 +31,7 @@
 
 from isaaclab.markers import VisualizationMarkersCfg
 import isaaclab.sim as sim_utils
-from isaaclab.managers import RewardTermCfg as RewTerm
+from isaaclab.managers import EventTermCfg as EventTerm, RewardTermCfg as RewTerm
 from isaaclab.managers.scene_entity_cfg import SceneEntityCfg
 from isaaclab.utils import configclass
 
@@ -247,6 +247,11 @@ class RPOInterruptEnvCfg(BaseEnvCfg):
         self.events.scale_link_mass.params["asset_cfg"].body_names = ["left_.*_link", "right_.*_link"]
         self.events.scale_actuator_gains.params["asset_cfg"].joint_names = [".*_joint"]
         self.events.scale_joint_parameters.params["asset_cfg"].joint_names = [".*_joint"]
+        self.events.foot_torsional_friction = EventTerm(
+            func=mdp.randomize_foot_torsional_friction,
+            mode="startup",
+            params={"foot_body_names": ("left_ankle_roll_link", "right_ankle_roll_link")},
+        )
         self.robot.action_scale = 0.25
         self.noise.noise_scales.joint_vel = 1.75
         self.noise.noise_scales.joint_pos = 0.03

@@ -41,6 +41,7 @@ from robolab import ROBOLAB_ROOT_DIR
 from isaaclab.managers import RewardTermCfg as RewTerm
 from isaaclab.managers import EventTermCfg as EventTerm
 import robolab.tasks.manager_based.beyondmimic.mdp as mdp
+from robolab.tasks.direct.base import mdp as locomotion_mdp
 from isaaclab.managers import SceneEntityCfg
 
 
@@ -50,6 +51,11 @@ class RPOGetupMimicEnvCfg(BeyondMimicEnvCfg):
         super().__post_init__()
 
         self.scene.robot = RPO_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
+        self.events.foot_torsional_friction = EventTerm(
+            func=locomotion_mdp.randomize_foot_torsional_friction,
+            mode="startup",
+            params={"foot_body_names": ("left_ankle_roll_link", "right_ankle_roll_link")},
+        )
         self.commands.motion.motion_file = os.path.join(
             ROBOLAB_ROOT_DIR, "data", "motions", "rpo_bm", "getup_supin2prone.npz"
         )

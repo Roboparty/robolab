@@ -31,7 +31,6 @@
 
 
 import isaaclab.sim as sim_utils
-from isaaclab.actuators import DelayedPDActuatorCfg
 from isaaclab.assets.articulation import ArticulationCfg
 from isaaclab_newton.sim.schemas import NewtonArticulationCfg
 from isaaclab_physx.sim.schemas import PhysxArticulationCfg
@@ -39,6 +38,7 @@ from isaaclab_tasks.utils import preset
 
 from robolab.assets import ISAAC_DATA_DIR
 from robolab.assets.robots.roboparty_actuators import RobopartyActuatorCfg
+
 
 # Keep legacy policy and motion-file coordinates identical across solvers.
 RPO_JOINT_ORDER = (
@@ -55,6 +55,7 @@ RPO_JOINT_ORDER = (
     "left_elbow_yaw_joint", "right_elbow_yaw_joint",
 )
 RPO_BODY_ORDER = ("base_link", *(name.removesuffix("_joint") + "_link" for name in RPO_JOINT_ORDER))
+
 
 RPO_CFG = ArticulationCfg(
     spawn=sim_utils.UrdfFileCfg(
@@ -105,76 +106,67 @@ RPO_CFG = ArticulationCfg(
     joint_ordering=RPO_JOINT_ORDER,
     body_ordering=RPO_BODY_ORDER,
     actuators={
-        "legs": DelayedPDActuatorCfg(
-            joint_names_expr=[
-                ".*_thigh_yaw_joint",
-                ".*_thigh_roll_joint",
-                ".*_thigh_pitch_joint",
-                ".*_knee_joint",
-                ".*torso.*",
-            ],
-            joint_effort_limit=120.0,
-            joint_velocity_limit=25.0,
-            stiffness={
-                ".*_thigh_yaw_joint": 100.0,
-                ".*_thigh_roll_joint": 100.0,
-                ".*_thigh_pitch_joint": 100.0,
-                ".*_knee_joint": 150.0,
-                ".*torso.*": 150.0,
+        "all_joints": RobopartyActuatorCfg(
+            joint_names_expr=[".*"],
+            actuator_effort_limit={
+                ".*(thigh|torso|knee).*": 120.0,
+                ".*_ankle_(pitch|roll)_joint": 54.0,
+                ".*_(arm|elbow).*": 27.0,
             },
-            damping={
-                ".*_thigh_yaw_joint": 3.3,
-                ".*_thigh_roll_joint": 3.3,
-                ".*_thigh_pitch_joint": 3.3,
-                ".*_knee_joint": 5.0,
-                ".*torso.*": 5.0,
+            actuator_velocity_limit={
+                ".*(thigh|torso|knee).*": 20.943951023931955,
+                ".*_ankle_(pitch|roll)_joint": 10.471975511965978,
+                ".*_(arm|elbow).*": 10.471975511965978,
             },
-            armature=0.01,
-            min_delay=0,
-            max_delay=2,
-        ),
-        "feet": DelayedPDActuatorCfg(
-            joint_names_expr=[".*_ankle_pitch_joint", ".*_ankle_roll_joint"],
-            joint_effort_limit=27.0,
-            joint_velocity_limit=8.0,
-            stiffness=40.0,
-            damping=2.0,
-            armature=0.01,
-            min_delay=0,
-            max_delay=2,
-        ),
-        "shoulders": DelayedPDActuatorCfg(
-            joint_names_expr=[
-                ".*_arm_pitch_joint",
-                ".*_arm_roll_joint",
-                ".*_arm_yaw_joint",
-            ],
-            joint_effort_limit=27.0,
-            joint_velocity_limit=8.0,
-            stiffness=40.0,
-            damping=2.0,
-            armature=0.01,
-            min_delay=0,
-            max_delay=2,
-        ),
-        "arms": DelayedPDActuatorCfg(
-            joint_names_expr=[
-                ".*_elbow_pitch_joint",
-                ".*_elbow_yaw_joint",
-            ],
+            joint_effort_limit={
+                ".*(thigh|torso|knee).*": 120.0,
+                ".*_ankle_(pitch|roll)_joint": 54.0,
+                ".*_(arm|elbow).*": 27.0,
+            },
+            joint_velocity_limit={
+                ".*(thigh|torso|knee).*": 20.943951023931955,
+                ".*_ankle_(pitch|roll)_joint": 10.471975511965978,
+                ".*_(arm|elbow).*": 10.471975511965978,
+            },
+            keep_velocity={
+                ".*(thigh|torso|knee).*": 10.471975511965978,
+                ".*_ankle_(pitch|roll)_joint": 3.7699111843077517,
+                ".*_(arm|elbow).*": 3.7699111843077517,
+            },
+            rated_effort={
+                ".*(thigh|torso|knee).*": 40.0,
+                ".*_ankle_(pitch|roll)_joint": 18.0,
+                ".*_(arm|elbow).*": 9.0,
+            },
+            rated_velocity={
+                ".*(thigh|torso|knee).*": 10.471975511965978,
+                ".*_ankle_(pitch|roll)_joint": 3.7699111843077517,
+                ".*_(arm|elbow).*": 3.7699111843077517,
+            },
             stiffness={
+                ".*_thigh_(yaw|roll|pitch)_joint": 100.0,
+                ".*(torso|knee).*": 150.0,
+                ".*_(ankle_(pitch|roll)|arm_(pitch|roll|yaw))_joint": 40.0,
                 ".*_elbow_pitch_joint": 30.0,
                 ".*_elbow_yaw_joint": 20.0,
             },
             damping={
+                ".*_thigh_(yaw|roll|pitch)_joint": 3.3,
+                ".*(torso|knee).*": 5.0,
+                ".*_(ankle_(pitch|roll)|arm_(pitch|roll|yaw))_joint": 2.0,
                 ".*_elbow_pitch_joint": 1.5,
                 ".*_elbow_yaw_joint": 1.0,
             },
-            joint_effort_limit=27.0,
-            joint_velocity_limit=8.0,
-            armature=0.01,
+            armature={
+                ".*(thigh|torso|knee).*": 0.0556,
+                ".*_ankle_(pitch|roll)_joint": 0.064,
+                ".*_(arm|elbow).*": 0.032,
+            },
             min_delay=0,
             max_delay=2,
+            friction=0.1,
+            dynamic_friction=0.1,
+            viscous_friction=0.01,
         ),
     },
 )

@@ -35,7 +35,9 @@ import os
 from robolab.assets.robots import RPO_CFG
 from robolab.tasks.manager_based.beyondmimic.beyondmimic_env_cfg import BeyondMimicEnvCfg
 
+from isaaclab.managers import EventTermCfg as EventTerm
 from isaaclab.utils import configclass
+from robolab.tasks.direct.base import mdp as locomotion_mdp
 from robolab import ROBOLAB_ROOT_DIR
 
 s_body_name=[
@@ -55,8 +57,13 @@ class RPOBeyondMimicEnvCfg(BeyondMimicEnvCfg):
         super().__post_init__()
 
         self.scene.robot = RPO_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
+        self.events.foot_torsional_friction = EventTerm(
+            func=locomotion_mdp.randomize_foot_torsional_friction,
+            mode="startup",
+            params={"foot_body_names": ("left_ankle_roll_link", "right_ankle_roll_link")},
+        )
         self.commands.motion.motion_file = os.path.join(
-            ROBOLAB_ROOT_DIR, "data", "motions", "rpo_bm", "yundong1.npz"
+            ROBOLAB_ROOT_DIR, "data", "motions", "rpo_bm", "wave.npz"
         )
         self.commands.motion.anchor_body_name = "torso_link"
         self.commands.motion.body_names = [
