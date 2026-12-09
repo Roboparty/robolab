@@ -34,3 +34,4 @@ from isaaclab_tasks.core.velocity.mdp import *
 
 from .observations import *
 from .rewards import *
+from robolab.tasks.direct.base.mdp.events import randomize_rigid_body_material  # noqa: F401

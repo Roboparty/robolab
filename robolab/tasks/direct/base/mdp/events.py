@@ -4,6 +4,7 @@
 import math
 
 import torch
+from isaaclab.envs.mdp import randomize_rigid_body_material as _BaseRandomizeRigidBodyMaterial
 
 
 def _as_torch(value):
@@ -60,3 +61,84 @@ def randomize_foot_torsional_friction(env, env_ids, friction_range=(0.005, 0.2),
     ground_shapes = mapping[:, geom_body == 0].flatten()
     friction[ground_shapes[ground_shapes >= 0]] = friction_range[0]
     solver.notify_model_changed(ModelFlags.SHAPE_PROPERTIES)
+
+
+class randomize_rigid_body_material(_BaseRandomizeRigidBodyMaterial):
+    """Newton-safe rigid body material randomization.
+
+    On Newton/MJWarp, equal-priority contacts resolve friction as ``max(mu1, mu2)``.
+    Clamps static ground shapes (``geom_body == 0``) to at most the lower bound of
+    ``static_friction_range`` so low-friction samples (< 1.0) are not masked, and
+    samples one material value per environment across selected shapes by default so
+    multi-capsule feet share a consistent sole friction.
+    """
+
+    def __call__(
+        self,
+        env,
+        env_ids,
+        static_friction_range,
+        dynamic_friction_range,
+        restitution_range,
+        num_buckets,
+        asset_cfg,
+        make_consistent=False,
+        per_shape=False,
+    ):
+        if getattr(self.asset.data, "__backend_name__", None) != "newton":
+            return super().__call__(
+                env,
+                env_ids,
+                static_friction_range,
+                dynamic_friction_range,
+                restitution_range,
+                num_buckets,
+                asset_cfg,
+                make_consistent,
+            )
+
+        import warp as wp
+        from newton import ModelFlags
+        from newton.solvers import SolverKamino
+
+        impl = self._impl
+        solver = impl._newton_manager._solver
+        if isinstance(solver, SolverKamino):
+            return super().__call__(
+                env,
+                env_ids,
+                static_friction_range,
+                dynamic_friction_range,
+                restitution_range,
+                num_buckets,
+                asset_cfg,
+                make_consistent,
+            )
+
+        device = env.device
+        if env_ids is None:
+            env_ids = slice(None)
+        env_rows = env_ids if isinstance(env_ids, slice) else env_ids[:, None]
+        num_envs = len(range(env.num_envs)[env_ids]) if isinstance(env_ids, slice) else len(env_ids)
+
+        shape_idx = impl._shape_indices.to(device)
+        friction_view = wp.to_torch(impl._friction_binding)
+        restitution_view = wp.to_torch(impl._restitution_binding)
+
+        sample_shape = (num_envs, len(shape_idx)) if per_shape else (num_envs, 1)
+        low_mu, high_mu = float(static_friction_range[0]), float(static_friction_range[1])
+        low_r, high_r = float(restitution_range[0]), float(restitution_range[1])
+        friction_view[env_rows, shape_idx] = torch.empty(sample_shape, device=device).uniform_(low_mu, high_mu)
+        restitution_view[env_rows, shape_idx] = torch.empty(sample_shape, device=device).uniform_(low_r, high_r)
+
+        # Equal-priority contacts in MuJoCo/MJWarp resolve friction as max(mu1, mu2).
+        if hasattr(solver, "mjc_geom_to_newton_shape") and hasattr(solver, "mjw_model"):
+            mapping = wp.to_torch(solver.mjc_geom_to_newton_shape).long()
+            geom_body = wp.to_torch(solver.mjw_model.geom_bodyid)
+            all_mu = wp.to_torch(solver.model.shape_material_mu)
+            ground_shapes = mapping[:, geom_body == 0].flatten()
+            valid_ground = ground_shapes[ground_shapes >= 0]
+            if valid_ground.numel() > 0:
+                all_mu[valid_ground] = torch.clamp(all_mu[valid_ground], max=low_mu)
+
+        impl._newton_manager.add_model_change(ModelFlags.SHAPE_PROPERTIES)

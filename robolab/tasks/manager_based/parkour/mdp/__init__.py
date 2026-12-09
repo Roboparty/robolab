@@ -8,3 +8,4 @@ from .curriculums import *
 from .randomization import *
 from .terrain import *  
 from .commands import *
+from robolab.tasks.direct.base.mdp.events import randomize_rigid_body_material  # noqa: F401
