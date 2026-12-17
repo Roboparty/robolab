@@ -13,3 +13,4 @@ run_bash.sh
 wandb
 *.png
 *.mp4
+/data/motions/rp1_smp/*.pt
