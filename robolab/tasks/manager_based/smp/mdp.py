@@ -307,6 +307,9 @@ def smp_locomotion_reward(
     feet_slide_alpha: float = 0.25,
     self_collision_alpha: float = 0.1,
     self_collision_force_threshold: float = 10.0,
+    target_pos_limit_alpha: float = 5.0,
+    dof_pos_limit_alpha: float = 1.0,
+    soft_limit_factor: float = 0.95,
 ) -> torch.Tensor:
     """Compute ``task * penalty_gate * floored_smp`` with 3-condition diffusion prior guidance."""
     robot = env.scene["robot"]
@@ -353,6 +356,19 @@ def smp_locomotion_reward(
     foot_slip = (robot.data.body_link_lin_vel_w.torch[:, foot_cfg.body_ids, :2].norm(dim=-1) * foot_contact).sum(dim=1)
     foot_slip = foot_slip * (torch.linalg.vector_norm(target_xy, dim=-1) >= 0.2)
 
+    limits = robot.data.joint_pos_limits.torch
+    q_target = env.action_manager.get_term("joint_pos").processed_actions
+    if hasattr(q_target, "torch"):
+        q_target = q_target.torch
+    target_viol = (limits[..., 0] - q_target).clamp_min(0.0) + (q_target - limits[..., 1]).clamp_min(0.0)
+    target_limit_pen = torch.sum(target_viol + torch.square(target_viol), dim=-1)
+
+    mid = 0.5 * (limits[..., 0] + limits[..., 1])
+    half_span = 0.5 * (limits[..., 1] - limits[..., 0]) * soft_limit_factor
+    q_pos = robot.data.joint_pos.torch
+    dof_limit_viol = ((mid - half_span) - q_pos).clamp_min(0.0) + (q_pos - (mid + half_span)).clamp_min(0.0)
+    dof_limit_pen = torch.sum(dof_limit_viol, dim=-1)
+
     penalty = (
         action_rate_alpha * isaac_mdp.action_rate_l2(env)
         + torso_gravity_alpha * torch.sum(torch.square(torso_grav_b[:, :2]), dim=-1)
@@ -363,6 +379,8 @@ def smp_locomotion_reward(
         + dof_torque_rate_alpha * torque_rate_l2
         + feet_slide_alpha * foot_slip
         + self_collision_alpha * _self_collision_count(env, sensor_name, self_collision_force_threshold)
+        + target_pos_limit_alpha * target_limit_pen
+        + dof_pos_limit_alpha * dof_limit_pen
     )
     penalty_gate = penalty_gate_floor + (1.0 - penalty_gate_floor) * torch.exp(-penalty)
 
@@ -398,6 +416,8 @@ def smp_locomotion_reward(
     log["SMP/prior_reward"] = prior.mean()
     log["SMP/penalty_gate"] = penalty_gate.mean()
     log["SMP/torso_tilt_deg"] = (torch.acos((-torso_grav_b[:, 2]).clamp(-1.0, 1.0)) * (180.0 / 3.14159265)).mean()
+    log["SMP/target_limit_viol"] = target_viol.sum(dim=-1).mean()
+    log["SMP/dof_limit_viol"] = dof_limit_viol.sum(dim=-1).mean()
     lat_mask = (cond_ids == 1) | (cond_ids == 2)
     if lat_mask.any():
         log["SMP/lat_prior_reward"] = prior[lat_mask].mean()

@@ -202,11 +202,14 @@ def _refresh_pool_stats(env: ManagerBasedRLEnv) -> None:
 def _reject_and_symmetrize_pool(env: ManagerBasedRLEnv, max_attempts: int = 8) -> None:
     pool: torch.Tensor = env._smp_gsi_pool
     conds: torch.Tensor = env._smp_gsi_pool_condition_ids
+    half = len(pool) // 2
+    primary = pool[:half]
+    primary_conds = conds[:half]
     limits = env.scene["robot"].data.joint_pos_limits.torch[0].to(device=pool.device, dtype=pool.dtype)
     batch_size = int(env._smp_gsi_batch_size)
 
     for attempt in range(max_attempts + 1):
-        q = pool[..., 9:33]
+        q = primary[..., 9:33]
         invalid = ((q < limits[:, 0]) | (q > limits[:, 1])).any(dim=(1, 2))
         if not invalid.any():
             break
@@ -215,31 +218,29 @@ def _reject_and_symmetrize_pool(env: ManagerBasedRLEnv, max_attempts: int = 8) -
             hard_bad = viol > 0.15
             if hard_bad.any():
                 for c in range(len(RP1_SMP_CONDITIONS)):
-                    bad_c = torch.nonzero(hard_bad & (conds == c), as_tuple=False).flatten()
+                    bad_c = torch.nonzero(hard_bad & (primary_conds == c), as_tuple=False).flatten()
                     if bad_c.numel() == 0:
                         continue
-                    good_c = torch.nonzero((~hard_bad) & (conds == c), as_tuple=False).flatten()
+                    good_c = torch.nonzero((~hard_bad) & (primary_conds == c), as_tuple=False).flatten()
                     if good_c.numel() == 0:
                         raise RuntimeError(
                             f"SMP prior produced no valid GSI windows for condition {c} "
                             f"(max_viol={viol[bad_c].max().item():.4f} rad)."
                         )
                     repl = good_c[torch.randint(0, good_c.numel(), (bad_c.numel(),), device=pool.device)]
-                    pool[bad_c] = pool[repl]
-            pool[..., 9:33] = pool[..., 9:33].clamp(min=limits[:, 0], max=limits[:, 1])
+                    primary[bad_c] = primary[repl]
+            primary[..., 9:33] = primary[..., 9:33].clamp(min=limits[:, 0], max=limits[:, 1])
             break
         indexes = torch.nonzero(invalid, as_tuple=False).flatten()
         for start in range(0, len(indexes), batch_size):
             slots = indexes[start : start + batch_size]
-            pool[slots] = _ddpm_sample(env, len(slots), conds[slots])
+            primary[slots] = _ddpm_sample(env, len(slots), primary_conds[slots])
 
-    half = len(pool) // 2
     if half > 0:
-        pool[half : 2 * half] = mirror_features(pool[:half])
-        mirrored = conds[:half].clone()
-        swapped = mirrored.clone()
-        swapped[mirrored == 1] = 2
-        swapped[mirrored == 2] = 1
+        pool[half : 2 * half] = mirror_features(primary)
+        swapped = primary_conds.clone()
+        swapped[primary_conds == 1] = 2
+        swapped[primary_conds == 2] = 1
         conds[half : 2 * half] = swapped
     _refresh_pool_stats(env)
 
@@ -320,13 +321,6 @@ def init_smp_state(
         expected_conditions=RP1_SMP_CONDITIONS,
     )
     if compile_model and torch.cuda.is_available():
-        torch.set_float32_matmul_precision("high")
-        try:
-            import torch._inductor.config as inductor_cfg
-
-            inductor_cfg.shape_padding = False
-        except ImportError:
-            pass
         model = torch.compile(model, fullgraph=True)
 
     env._smp_bundle = (model, scheduler, q_low, q_high, feature_dim, window_size)
@@ -346,15 +340,22 @@ def init_smp_state(
     )
     env._smp_normalizer = GlobalSharedDiffNormalizer(num_timesteps=scheduler.num_timesteps, device=env.device)
 
+    if gsi_buffer_size < 2 or gsi_buffer_size % 2 != 0:
+        raise ValueError(f"gsi_buffer_size must be a positive even integer, got {gsi_buffer_size}.")
+    half = gsi_buffer_size // 2
     pool_chunks, cond_chunks = [], []
     num_conds = len(RP1_SMP_CONDITIONS)
-    for start in range(0, gsi_buffer_size, gsi_batch_size):
-        bsz = min(gsi_batch_size, gsi_buffer_size - start)
+    for start in range(0, half, gsi_batch_size):
+        bsz = min(gsi_batch_size, half - start)
         cids = torch.arange(start, start + bsz, device=env.device) % num_conds
         cond_chunks.append(cids)
         pool_chunks.append(_ddpm_sample(env, bsz, cids))
-    env._smp_gsi_pool = torch.cat(pool_chunks, dim=0)
-    env._smp_gsi_pool_condition_ids = torch.cat(cond_chunks, dim=0)
+    primary_pool = torch.cat(pool_chunks, dim=0)
+    primary_conds = torch.cat(cond_chunks, dim=0)
+    env._smp_gsi_pool = torch.empty((gsi_buffer_size, window_size, feature_dim), device=env.device, dtype=primary_pool.dtype)
+    env._smp_gsi_pool_condition_ids = torch.empty((gsi_buffer_size,), device=env.device, dtype=torch.long)
+    env._smp_gsi_pool[:half] = primary_pool
+    env._smp_gsi_pool_condition_ids[:half] = primary_conds
     _reject_and_symmetrize_pool(env)
 
     # Initial reset into regular condition (0)
@@ -366,25 +367,22 @@ def init_smp_state(
 
 @torch.no_grad()
 def gsi_refresh(env: ManagerBasedRLEnv, env_ids: torch.Tensor | None, num_samples: int = 1024) -> None:
-    """Global interval event: FIFO-refresh GSI pool windows and re-apply rejection + mirror pairing."""
+    """Global interval event: FIFO-refresh primary half of GSI pool and regenerate its mirror half."""
     del env_ids
     pool: torch.Tensor = env._smp_gsi_pool
     conds: torch.Tensor = env._smp_gsi_pool_condition_ids
-    pool_size = pool.shape[0]
-    head = int(env._smp_gsi_head)
-    new_conds = torch.arange(head, head + num_samples, device=env.device) % len(RP1_SMP_CONDITIONS)
-    new_windows = _ddpm_sample(env, num_samples, new_conds)
-    end = head + num_samples
-    if end <= pool_size:
-        pool[head:end] = new_windows
-        conds[head:end] = new_conds
-    else:
-        first = pool_size - head
-        pool[head:] = new_windows[:first]
-        pool[: end - pool_size] = new_windows[first:]
-        conds[head:] = new_conds[:first]
-        conds[: end - pool_size] = new_conds[first:]
-    env._smp_gsi_head = end % pool_size
+    half = pool.shape[0] // 2
+    primary_samples = min(max(1, num_samples // 2), half)
+    batch_size = int(env._smp_gsi_batch_size)
+    head = int(env._smp_gsi_head) % half
+    slot_idx = (torch.arange(primary_samples, device=env.device) + head) % half
+    new_conds = slot_idx % len(RP1_SMP_CONDITIONS)
+    for start in range(0, primary_samples, batch_size):
+        slots = slot_idx[start : start + batch_size]
+        cids = new_conds[start : start + batch_size]
+        pool[slots] = _ddpm_sample(env, len(slots), cids)
+        conds[slots] = cids
+    env._smp_gsi_head = (head + primary_samples) % half
     _reject_and_symmetrize_pool(env)
 
 
