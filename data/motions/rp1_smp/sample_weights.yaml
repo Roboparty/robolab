@@ -1,0 +1,25 @@
+# Clip-level sampling weights for RP1 24-DoF 3-condition SMP prior pretraining.
+# Lateral clips (4 files) sum to ~40.9%; regular clips (14 files) sum to ~59.1%.
+
+weights:
+  # Lateral (lateral_left + lateral_right)
+  CGC_Lateral_Walking_00083_s1.3_1.2_1.npz: 0.10227273
+  CGC_Lateral_Walking_00083_s1.3_1.2_1_mirrored.npz: 0.10227273
+  CGC_Lateral_Walking_00115_adj.npz: 0.10227273
+  CGC_Lateral_Walking_00115_adj_mirrored.npz: 0.10227273
+
+  # Regular (forward, arc, turning)
+  CGC_Turning_in_Place_00095.npz: 0.04220779
+  CGC_Turning_in_Place_00095_mirrored.npz: 0.04220779
+  walk_arc_cw_loop_001__A049.npz: 0.04220779
+  walk_arc_cw_loop_001__A049_M.npz: 0.04220779
+  walk_arc_cw_loop_R_slow_001__A444.npz: 0.04220779
+  walk_arc_cw_loop_R_slow_001__A444_M.npz: 0.04220779
+  walk_ff_loop_180_R_001__A049.npz: 0.04220779
+  walk_ff_loop_180_R_001__A049_M.npz: 0.04220779
+  walk_ff_loop_180_R_slow_001__A444.npz: 0.04220779
+  walk_ff_loop_180_R_slow_001__A444_M.npz: 0.04220779
+  walk_ff_loop_360_001__A049.npz: 0.04220779
+  walk_ff_loop_360_001__A049_M.npz: 0.04220779
+  walk_ff_loop_360_R_slow_001__A444.npz: 0.04220779
+  walk_ff_loop_360_R_slow_001__A444_M.npz: 0.04220779
