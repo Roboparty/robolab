@@ -5,13 +5,15 @@
 
 import gymnasium as gym
 
+from . import agents
+
 gym.register(
     id="RP1_24DoF-SMP",
     entry_point="isaaclab.envs:ManagerBasedRLEnv",
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{__name__}.rp1_smp_env_cfg:RP1SmpEnvCfg",
-        "rsl_rl_cfg_entry_point": f"{__name__}.rp1_smp_agent_cfg:RP1SmpAgentCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rp1_smp_agent_cfg:RP1SmpAgentCfg",
     },
 )
 
@@ -21,6 +23,6 @@ gym.register(
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{__name__}.rp1_smp_env_cfg:RP1SmpEnvCfg_PLAY",
-        "rsl_rl_cfg_entry_point": f"{__name__}.rp1_smp_agent_cfg:RP1SmpAgentCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rp1_smp_agent_cfg:RP1SmpAgentCfg",
     },
 )

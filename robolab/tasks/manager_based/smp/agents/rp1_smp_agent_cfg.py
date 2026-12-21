@@ -11,7 +11,7 @@ from isaaclab_rl.rsl_rl import (
     RslRlSymmetryCfg,
 )
 
-from .mdp import compute_symmetric_states
+from ..mdp.symmetry.rp1 import compute_symmetric_states
 
 
 @configclass
